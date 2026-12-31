@@ -1,0 +1,1471 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ClipStage — Persistent Video Player & Comments</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg-app: #0b0d12;
+      --bg-header: rgba(15, 19, 27, 0.92);
+      --bg-surface: #121620;
+      --bg-surface-2: #191f2d;
+      --border-color: rgba(148, 163, 184, 0.16);
+      --text-main: #f1f5f9;
+      --text-muted: #94a3b8;
+      --text-subtle: #64748b;
+      --accent: #6366f1;
+      --accent-hover: #4f46e5;
+      --accent-soft: rgba(99, 102, 241, 0.16);
+      --accent-text: #a5b4fc;
+      --slider-track: rgba(148, 163, 184, 0.28);
+      --input-bg: #0f131b;
+    }
+
+    body[data-theme="light"] {
+      --bg-app: #f4f6fb;
+      --bg-header: rgba(255, 255, 255, 0.92);
+      --bg-surface: #ffffff;
+      --bg-surface-2: #f1f5f9;
+      --border-color: rgba(15, 23, 42, 0.11);
+      --text-main: #0f172a;
+      --text-muted: #475569;
+      --text-subtle: #64748b;
+      --accent: #4f46e5;
+      --accent-hover: #4338ca;
+      --accent-soft: rgba(79, 70, 229, 0.12);
+      --accent-text: #4338ca;
+      --slider-track: rgba(15, 23, 42, 0.16);
+      --input-bg: #f8fafc;
+    }
+
+    body[data-theme="sun"] {
+      --bg-app: #fff8e7;
+      --bg-header: rgba(255, 248, 228, 0.94);
+      --bg-surface: #fffdf6;
+      --bg-surface-2: #fef1cf;
+      --border-color: rgba(180, 120, 20, 0.2);
+      --text-main: #3b2609;
+      --text-muted: #78531b;
+      --text-subtle: #9c7232;
+      --accent: #d97706;
+      --accent-hover: #b45309;
+      --accent-soft: rgba(217, 119, 6, 0.14);
+      --accent-text: #b45309;
+      --slider-track: rgba(180, 120, 20, 0.25);
+      --input-bg: #fff9ec;
+    }
+
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background-color: var(--bg-app);
+      color: var(--text-main);
+      transition: background-color 0.2s ease, color 0.2s ease;
+    }
+
+    .app-header {
+      background-color: var(--bg-header);
+      border-bottom: 1px solid var(--border-color);
+    }
+
+    .app-surface {
+      background-color: var(--bg-surface);
+      border: 1px solid var(--border-color);
+    }
+
+    .app-surface-2 {
+      background-color: var(--bg-surface-2);
+      border: 1px solid var(--border-color);
+    }
+
+    .app-input {
+      background-color: var(--input-bg);
+      border: 1px solid var(--border-color);
+      color: var(--text-main);
+    }
+
+    .app-input::placeholder { color: var(--text-subtle); }
+    .app-input:focus { outline: none; border-color: var(--accent); }
+
+    .app-muted { color: var(--text-muted); }
+    .app-subtle { color: var(--text-subtle); }
+    .app-border-b { border-bottom: 1px solid var(--border-color); }
+    .app-border-t { border-top: 1px solid var(--border-color); }
+    .app-border { border: 1px solid var(--border-color); }
+
+    .btn-accent {
+      background-color: var(--accent);
+      color: #ffffff;
+    }
+    .btn-accent:hover { background-color: var(--accent-hover); }
+
+    .badge-accent {
+      background-color: var(--accent-soft);
+      color: var(--accent-text);
+      border: 1px solid color-mix(in srgb, var(--accent) 28%, transparent);
+    }
+
+    input[type="range"].player-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      background: transparent;
+      cursor: pointer;
+    }
+    input[type="range"].player-slider::-webkit-slider-runnable-track {
+      height: 5px;
+      border-radius: 9999px;
+      background: var(--slider-track);
+    }
+    input[type="range"].player-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 14px;
+      height: 14px;
+      border-radius: 9999px;
+      background: var(--accent);
+      margin-top: -4.5px;
+      box-shadow: 0 0 0 2px var(--bg-surface);
+      transition: transform 0.12s ease;
+    }
+    input[type="range"].player-slider:hover::-webkit-slider-thumb { transform: scale(1.15); }
+    input[type="range"].player-slider::-moz-range-track {
+      height: 5px;
+      border-radius: 9999px;
+      background: var(--slider-track);
+    }
+    input[type="range"].player-slider::-moz-range-thumb {
+      width: 14px;
+      height: 14px;
+      border: none;
+      border-radius: 9999px;
+      background: var(--accent);
+    }
+
+    .thin-scroll::-webkit-scrollbar { width: 6px; }
+    .thin-scroll::-webkit-scrollbar-track { background: transparent; }
+    .thin-scroll::-webkit-scrollbar-thumb {
+      background: var(--slider-track);
+      border-radius: 9999px;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col" data-theme="dark">
+  <!-- Header -->
+  <header class="app-header backdrop-blur sticky top-0 z-20">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <div class="w-9 h-9 rounded-xl badge-accent flex items-center justify-center shrink-0">
+          <i data-lucide="clapperboard" class="w-5 h-5"></i>
+        </div>
+        <div class="truncate">
+          <h1 class="text-base font-semibold tracking-tight leading-tight">ClipStage</h1>
+          <p class="text-[11px] app-muted leading-tight hidden sm:block">Saved locally in browser · Full audio · Comments &amp; themes</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <button id="quickThemeBtn" type="button" title="Switch theme (Dark / Light / Sun)" class="w-9 h-9 rounded-lg app-surface-2 hover:opacity-85 flex items-center justify-center transition">
+          <i data-lucide="moon" class="w-4 h-4"></i>
+        </button>
+
+        <button id="openSettingsBtn" type="button" title="Settings" class="inline-flex items-center gap-1.5 px-3 h-9 rounded-lg app-surface-2 hover:opacity-85 text-sm font-medium transition">
+          <i data-lucide="settings" class="w-4 h-4"></i>
+          <span class="hidden sm:inline">Settings</span>
+        </button>
+
+        <input id="fileInput" type="file" accept="video/*" multiple class="hidden" />
+        <button id="headerUploadBtn" type="button" class="inline-flex items-center gap-2 px-3.5 h-9 rounded-lg btn-accent text-sm font-medium transition shadow-sm">
+          <i data-lucide="upload" class="w-4 h-4"></i>
+          <span class="hidden sm:inline">Upload Video</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-6 grid grid-cols-1 lg:grid-cols-12 gap-6">
+    <!-- Video Stage & Comments Column -->
+    <section class="lg:col-span-8 flex flex-col gap-4">
+      <div id="playerContainer" class="app-surface relative rounded-2xl overflow-hidden shadow-lg">
+        <!-- Empty / Dropzone Overlay -->
+        <div id="emptyState" class="aspect-video flex flex-col items-center justify-center text-center p-6 sm:p-10">
+          <div id="dropTarget" class="w-full h-full max-w-md rounded-2xl border-2 border-dashed app-border app-surface-2 flex flex-col items-center justify-center gap-4 p-8 cursor-pointer transition hover:opacity-95">
+            <div class="w-14 h-14 rounded-2xl badge-accent flex items-center justify-center">
+              <i data-lucide="film" class="w-7 h-7"></i>
+            </div>
+            <div>
+              <p class="text-base font-semibold">Drop your video here</p>
+              <p class="text-sm app-muted mt-1">MP4, WebM, MOV, or OGG — stays saved in this browser</p>
+            </div>
+            <button id="emptyUploadBtn" type="button" class="inline-flex items-center gap-2 px-4 py-2 rounded-lg btn-accent text-sm font-medium transition">
+              <i data-lucide="folder-open" class="w-4 h-4"></i>
+              <span>Browse Files</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Actual Video Element -->
+        <div id="videoWrapper" class="hidden relative bg-black aspect-video group">
+          <video id="videoEl" class="w-full h-full object-contain" playsinline preload="metadata"></video>
+
+          <div id="dragOverlay" class="hidden absolute inset-0 bg-indigo-950/75 backdrop-blur-sm border-2 border-dashed border-indigo-400 flex items-center justify-center z-10 pointer-events-none">
+            <div class="text-center">
+              <i data-lucide="upload-cloud" class="w-10 h-10 text-indigo-300 mx-auto mb-2"></i>
+              <p class="text-base font-semibold text-white">Drop to save &amp; play</p>
+            </div>
+          </div>
+
+          <button id="centerPlayBtn" type="button" aria-label="Play video" class="absolute inset-0 flex items-center justify-center bg-black/25 transition-opacity">
+            <span class="w-16 h-16 rounded-full btn-accent flex items-center justify-center shadow-lg transition transform hover:scale-105">
+              <i data-lucide="play" class="w-7 h-7 ml-0.5"></i>
+            </span>
+          </button>
+        </div>
+
+        <!-- Custom Controls Bar -->
+        <div id="controlsBar" class="hidden app-border-t px-4 py-3 flex flex-col gap-2.5">
+          <div class="flex items-center gap-3">
+            <span id="currentTime" class="text-xs font-mono app-muted w-11 text-right shrink-0">0:00</span>
+            <input id="seekSlider" type="range" min="0" max="100" step="0.1" value="0" aria-label="Seek position" class="player-slider flex-1" />
+            <span id="durationTime" class="text-xs font-mono app-subtle w-11 shrink-0">0:00</span>
+          </div>
+
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div class="flex items-center gap-1.5 sm:gap-2">
+              <button id="playPauseBtn" type="button" title="Play / Pause (Space)" class="w-9 h-9 rounded-lg btn-accent flex items-center justify-center transition">
+                <i data-lucide="play" class="w-4 h-4"></i>
+              </button>
+              <button id="skipBackBtn" type="button" title="Back 10s (Left Arrow)" class="w-9 h-9 rounded-lg app-surface-2 hover:opacity-80 flex items-center justify-center transition">
+                <i data-lucide="rotate-ccw" class="w-4 h-4"></i>
+              </button>
+              <button id="skipFwdBtn" type="button" title="Forward 10s (Right Arrow)" class="w-9 h-9 rounded-lg app-surface-2 hover:opacity-80 flex items-center justify-center transition">
+                <i data-lucide="rotate-cw" class="w-4 h-4"></i>
+              </button>
+
+              <div class="flex items-center gap-1.5 pl-1 sm:pl-2">
+                <button id="muteBtn" type="button" title="Mute / Unmute (M)" class="w-9 h-9 rounded-lg app-surface-2 hover:opacity-80 flex items-center justify-center transition">
+                  <i data-lucide="volume-2" class="w-4 h-4"></i>
+                </button>
+                <input id="volumeSlider" type="range" min="0" max="1" step="0.01" value="1" aria-label="Volume" class="player-slider w-20 sm:w-24" />
+                <span id="volumeLabel" class="text-[11px] font-mono app-muted w-8 hidden sm:inline">100%</span>
+              </div>
+            </div>
+
+            <div class="flex items-center gap-1.5 sm:gap-2">
+              <select id="speedSelect" aria-label="Playback speed" class="h-8 px-2 rounded-lg app-input text-xs font-medium">
+                <option value="0.5">0.5x</option>
+                <option value="0.75">0.75x</option>
+                <option value="1" selected>1x</option>
+                <option value="1.25">1.25x</option>
+                <option value="1.5">1.5x</option>
+                <option value="2">2x</option>
+              </select>
+
+              <button id="loopBtn" type="button" title="Loop video" class="w-8 h-8 rounded-lg app-surface-2 app-muted hover:opacity-85 flex items-center justify-center transition">
+                <i data-lucide="repeat" class="w-4 h-4"></i>
+              </button>
+
+              <button id="fullscreenBtn" type="button" title="Fullscreen (F)" class="w-8 h-8 rounded-lg app-surface-2 hover:opacity-85 flex items-center justify-center transition">
+                <i data-lucide="maximize" class="w-4 h-4"></i>
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Now Playing Details + Save + Download -->
+      <div id="nowPlayingCard" class="hidden app-surface rounded-2xl px-5 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div class="min-w-0">
+          <div class="flex items-center gap-2 flex-wrap">
+            <span class="text-[11px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded badge-accent">Now Playing</span>
+            <span id="nowPlayingExt" class="text-[11px] font-mono app-muted uppercase"></span>
+            <span id="storageBadge" class="text-[10px] font-medium px-2 py-0.5 rounded app-surface-2 app-muted">Saved in Browser</span>
+          </div>
+          <h2 id="nowPlayingTitle" class="text-base font-semibold truncate mt-1.5">—</h2>
+          <p id="nowPlayingMeta" class="text-xs app-muted mt-0.5">—</p>
+        </div>
+        <div class="flex items-center gap-2 flex-wrap shrink-0">
+          <button id="saveVideoBtn" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg app-surface-2 hover:opacity-85 text-xs font-medium transition">
+            <i data-lucide="bookmark" class="w-3.5 h-3.5"></i>
+            <span id="saveVideoLabel">Save</span>
+          </button>
+          <button id="downloadVideoBtn" type="button" title="Download video file" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg app-surface-2 hover:opacity-85 text-xs font-medium transition">
+            <i data-lucide="download" class="w-3.5 h-3.5"></i>
+            <span class="hidden sm:inline">Download</span>
+          </button>
+          <button id="prevTrackBtn" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg app-surface-2 hover:opacity-85 text-xs font-medium transition disabled:opacity-40 disabled:cursor-not-allowed">
+            <i data-lucide="skip-back" class="w-3.5 h-3.5"></i> Prev
+          </button>
+          <button id="nextTrackBtn" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg app-surface-2 hover:opacity-85 text-xs font-medium transition disabled:opacity-40 disabled:cursor-not-allowed">
+            Next <i data-lucide="skip-forward" class="w-3.5 h-3.5"></i>
+          </button>
+        </div>
+      </div>
+
+      <!-- Comment / Chat Box Card -->
+      <div id="commentsCard" class="app-surface rounded-2xl overflow-hidden flex flex-col">
+        <div class="px-5 py-3.5 app-border-b flex items-center justify-between gap-2">
+          <div class="flex items-center gap-2">
+            <i data-lucide="message-square" class="w-4 h-4" style="color: var(--accent);"></i>
+            <h2 class="text-sm font-semibold">Comments &amp; Chat</h2>
+            <span id="commentCount" class="text-[11px] font-medium px-2 py-0.5 rounded-full app-surface-2 app-muted">0</span>
+          </div>
+          <span id="commentScopeLabel" class="text-[11px] app-subtle truncate">General chat</span>
+        </div>
+
+        <div id="commentsList" class="p-4 flex flex-col gap-3 max-h-64 overflow-y-auto thin-scroll">
+          <p id="commentsEmpty" class="text-xs app-subtle text-center py-6">No comments yet. Write a note or message below!</p>
+        </div>
+
+        <form id="commentForm" class="p-3 app-border-t flex flex-col sm:flex-row gap-2">
+          <input id="commentAuthorInput" type="text" placeholder="Your name" maxlength="24" class="app-input rounded-lg px-3 py-2 text-xs sm:w-32 shrink-0" />
+          <div class="flex-1 flex gap-2">
+            <input id="commentTextInput" type="text" placeholder="Write a comment or note..." maxlength="500" class="app-input rounded-lg px-3 py-2 text-sm flex-1 min-w-0" />
+            <button type="submit" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg btn-accent text-sm font-medium shrink-0 transition">
+              <i data-lucide="send" class="w-3.5 h-3.5"></i>
+              <span class="hidden sm:inline">Post</span>
+            </button>
+          </div>
+        </form>
+      </div>
+
+      <!-- Keyboard Shortcuts Hint -->
+      <div class="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[11px] app-subtle px-1">
+        <span><kbd class="px-1.5 py-0.5 rounded app-surface-2 font-mono">Space</kbd> Play/Pause</span>
+        <span><kbd class="px-1.5 py-0.5 rounded app-surface-2 font-mono">M</kbd> Mute</span>
+        <span><kbd class="px-1.5 py-0.5 rounded app-surface-2 font-mono">← / →</kbd> Seek 10s</span>
+        <span><kbd class="px-1.5 py-0.5 rounded app-surface-2 font-mono">F</kbd> Fullscreen</span>
+        <span class="ml-auto">Videos persist locally via IndexedDB.</span>
+      </div>
+    </section>
+
+    <!-- Library Sidebar -->
+    <aside class="lg:col-span-4 flex flex-col gap-3">
+      <div class="app-surface rounded-2xl flex flex-col overflow-hidden h-full max-h-[700px]">
+        <div class="px-4 py-3.5 app-border-b flex items-center justify-between gap-2">
+          <div class="flex items-center gap-2">
+            <i data-lucide="list-video" class="w-4 h-4" style="color: var(--accent);"></i>
+            <h2 class="text-sm font-semibold">Your Videos</h2>
+            <span id="libraryCount" class="text-[11px] font-medium px-2 py-0.5 rounded-full app-surface-2 app-muted">0</span>
+          </div>
+          <button id="clearAllBtn" type="button" class="hidden text-xs text-rose-500 hover:text-rose-400 font-medium transition">Clear all</button>
+        </div>
+
+        <!-- Search Input -->
+        <div class="px-3 pt-3">
+          <div class="relative">
+            <i data-lucide="search" class="w-3.5 h-3.5 app-subtle absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+            <input id="searchLibraryInput" type="text" placeholder="Search videos..." class="app-input w-full rounded-lg pl-8 pr-3 py-1.5 text-xs" />
+          </div>
+        </div>
+
+        <!-- Filter Tabs: All / Saved -->
+        <div class="px-3 pt-2.5 flex items-center gap-1.5">
+          <button id="tabAllBtn" type="button" class="flex-1 py-1.5 px-3 rounded-lg text-xs font-medium transition badge-accent">
+            All (<span id="allCount">0</span>)
+          </button>
+          <button id="tabSavedBtn" type="button" class="flex-1 py-1.5 px-3 rounded-lg text-xs font-medium transition app-surface-2 app-muted">
+            Saved (<span id="savedCount">0</span>)
+          </button>
+        </div>
+
+        <div id="playlistContainer" class="flex-1 overflow-y-auto thin-scroll p-3 flex flex-col gap-2">
+          <div id="playlistEmpty" class="py-12 px-4 text-center">
+            <i data-lucide="video-off" class="w-8 h-8 app-subtle mx-auto mb-2.5"></i>
+            <p class="text-sm app-muted font-medium">No videos uploaded yet</p>
+            <p class="text-xs app-subtle mt-1">Click Upload Video or drag files onto the player.</p>
+          </div>
+        </div>
+      </div>
+    </aside>
+  </main>
+
+  <!-- Settings Modal -->
+  <div id="settingsModal" class="hidden fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="app-surface w-full max-w-md rounded-2xl p-5 shadow-2xl max-h-[90vh] overflow-y-auto thin-scroll">
+      <div class="flex items-center justify-between pb-3 app-border-b">
+        <div class="flex items-center gap-2">
+          <i data-lucide="sliders-horizontal" class="w-4 h-4" style="color: var(--accent);"></i>
+          <h3 class="text-base font-semibold">Settings</h3>
+        </div>
+        <button id="closeSettingsBtn" type="button" class="w-8 h-8 rounded-lg app-surface-2 flex items-center justify-center hover:opacity-80 transition">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+
+      <div class="py-4 flex flex-col gap-5">
+        <div>
+          <label class="text-xs font-semibold uppercase tracking-wider app-muted block mb-2">Appearance Mode</label>
+          <div class="grid grid-cols-3 gap-2">
+            <button type="button" data-theme-choice="dark" class="theme-choice-btn py-2.5 px-2 rounded-xl app-surface-2 flex flex-col items-center gap-1.5 text-xs font-medium transition">
+              <i data-lucide="moon" class="w-4 h-4"></i>
+              <span>Dark</span>
+            </button>
+            <button type="button" data-theme-choice="light" class="theme-choice-btn py-2.5 px-2 rounded-xl app-surface-2 flex flex-col items-center gap-1.5 text-xs font-medium transition">
+              <i data-lucide="cloud-sun" class="w-4 h-4"></i>
+              <span>Light</span>
+            </button>
+            <button type="button" data-theme-choice="sun" class="theme-choice-btn py-2.5 px-2 rounded-xl app-surface-2 flex flex-col items-center gap-1.5 text-xs font-medium transition">
+              <i data-lucide="sun" class="w-4 h-4"></i>
+              <span>Sun Mode</span>
+            </button>
+          </div>
+        </div>
+
+        <div>
+          <div class="flex items-center justify-between mb-2">
+            <label for="bgColorPicker" class="text-xs font-semibold uppercase tracking-wider app-muted">Background Color</label>
+            <button id="resetBgColorBtn" type="button" class="text-[11px] font-medium hover:underline" style="color: var(--accent);">Reset</button>
+          </div>
+          <div class="flex items-center gap-2.5 flex-wrap">
+            <input id="bgColorPicker" type="color" value="#0b0d12" class="w-9 h-9 rounded-lg cursor-pointer bg-transparent border-0 p-0" />
+            <button type="button" data-bg-preset="#0b0d12" title="Midnight" class="w-7 h-7 rounded-full border border-slate-500/40" style="background:#0b0d12"></button>
+            <button type="button" data-bg-preset="#111827" title="Slate" class="w-7 h-7 rounded-full border border-slate-500/40" style="background:#111827"></button>
+            <button type="button" data-bg-preset="#1e1b4b" title="Indigo Night" class="w-7 h-7 rounded-full border border-slate-500/40" style="background:#1e1b4b"></button>
+            <button type="button" data-bg-preset="#f4f6fb" title="Soft Light" class="w-7 h-7 rounded-full border border-slate-500/40" style="background:#f4f6fb"></button>
+            <button type="button" data-bg-preset="#fff8e7" title="Warm Sun" class="w-7 h-7 rounded-full border border-amber-500/50" style="background:#fff8e7"></button>
+            <button type="button" data-bg-preset="#ecfdf5" title="Mint Breeze" class="w-7 h-7 rounded-full border border-emerald-500/40" style="background:#ecfdf5"></button>
+          </div>
+        </div>
+
+        <div class="flex flex-col gap-3 pt-2 app-border-t">
+          <label class="text-xs font-semibold uppercase tracking-wider app-muted">Playback &amp; Storage</label>
+
+          <label class="flex items-center justify-between gap-3 cursor-pointer">
+            <span class="text-sm">Autoplay next video</span>
+            <input id="settingAutoplay" type="checkbox" checked class="w-4 h-4 accent-indigo-500 cursor-pointer" />
+          </label>
+
+          <label class="flex items-center justify-between gap-3 cursor-pointer">
+            <span class="text-sm">Resume from last position</span>
+            <input id="settingResume" type="checkbox" checked class="w-4 h-4 accent-indigo-500 cursor-pointer" />
+          </label>
+
+          <label class="flex items-center justify-between gap-3 cursor-pointer">
+            <span class="text-sm">Attach video timestamp to comments</span>
+            <input id="settingTimestamp" type="checkbox" checked class="w-4 h-4 accent-indigo-500 cursor-pointer" />
+          </label>
+
+          <div class="flex items-center justify-between gap-3">
+            <label for="settingDefaultSpeed" class="text-sm">Default playback speed</label>
+            <select id="settingDefaultSpeed" class="h-8 px-2 rounded-lg app-input text-xs font-medium">
+              <option value="0.5">0.5x</option>
+              <option value="0.75">0.75x</option>
+              <option value="1" selected>1x</option>
+              <option value="1.25">1.25x</option>
+              <option value="1.5">1.5x</option>
+              <option value="2">2x</option>
+            </select>
+          </div>
+
+          <div class="flex items-center justify-between gap-3">
+            <label for="settingDefaultVolume" class="text-sm">Default volume</label>
+            <div class="flex items-center gap-2">
+              <input id="settingDefaultVolume" type="range" min="0" max="1" step="0.05" value="1" class="player-slider w-24" />
+              <span id="settingDefaultVolumeVal" class="text-xs font-mono app-muted w-9 text-right">100%</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="pt-3 app-border-t flex items-center justify-between">
+        <button id="resetAllSettingsBtn" type="button" class="text-xs text-rose-500 hover:text-rose-400 font-medium transition">Reset defaults</button>
+        <button id="doneSettingsBtn" type="button" class="px-4 py-2 rounded-lg btn-accent text-sm font-medium transition">Done</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Clear All Confirmation Modal -->
+  <div id="clearModal" class="hidden fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="app-surface w-full max-w-sm rounded-2xl p-5 shadow-2xl">
+      <h3 class="text-base font-semibold">Clear all videos?</h3>
+      <p class="text-sm app-muted mt-1.5">This deletes all videos stored in this browser's ClipStage library. Your original device files are not affected.</p>
+      <div class="flex items-center justify-end gap-2 mt-5">
+        <button id="cancelClearBtn" type="button" class="px-3.5 py-2 rounded-lg app-surface-2 text-sm font-medium transition">Cancel</button>
+        <button id="confirmClearBtn" type="button" class="px-3.5 py-2 rounded-lg bg-rose-600 hover:bg-rose-500 text-sm font-medium text-white transition">Clear all</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="pointer-events-none fixed bottom-5 left-1/2 -translate-x-1/2 z-50 opacity-0 translate-y-2 transition-all duration-200">
+    <div class="app-surface px-4 py-2.5 rounded-xl text-sm shadow-xl flex items-center gap-2">
+      <span id="toastText"></span>
+    </div>
+  </div>
+
+  <script>
+    const STORAGE_KEY_SETTINGS = 'clipstage_settings_v2';
+    const STORAGE_KEY_COMMENTS = 'clipstage_comments_v2';
+    const STORAGE_KEY_SAVED = 'clipstage_saved_names_v2';
+    const STORAGE_KEY_POSITIONS = 'clipstage_positions_v2';
+    const DB_NAME = 'ClipStageVideosDB';
+    const STORE_NAME = 'videos';
+
+    const DEFAULT_SETTINGS = {
+      theme: 'dark',
+      customBg: '',
+      autoplayNext: true,
+      resumePlayback: true,
+      attachTimestamp: true,
+      defaultSpeed: '1',
+      defaultVolume: 1,
+    };
+
+    const state = {
+      videos: [], // { id, name, size, type, ext, url, duration, saved, blob }
+      activeId: null,
+      filterTab: 'all',
+      searchQuery: '',
+      loop: false,
+      lastVolume: 1,
+      settings: { ...DEFAULT_SETTINGS },
+      comments: {},
+      savedNames: [],
+      positions: {},
+      db: null,
+    };
+
+    function loadStorage(key, fallback) {
+      try {
+        const raw = localStorage.getItem(key);
+        return raw ? JSON.parse(raw) : fallback;
+      } catch {
+        return fallback;
+      }
+    }
+
+    function saveStorage(key, value) {
+      try {
+        localStorage.setItem(key, JSON.stringify(value));
+      } catch {
+        // Ignore storage quota errors
+      }
+    }
+
+    // IndexedDB helpers for persisting uploaded video files across refreshes
+    function openVideoDB() {
+      return new Promise((resolve) => {
+        if (!('indexedDB' in window)) return resolve(null);
+        try {
+          const req = indexedDB.open(DB_NAME, 1);
+          req.onupgradeneeded = (e) => {
+            const db = e.target.result;
+            if (!db.objectStoreNames.contains(STORE_NAME)) {
+              db.createObjectStore(STORE_NAME, { keyPath: 'id' });
+            }
+          };
+          req.onsuccess = (e) => resolve(e.target.result);
+          req.onerror = () => resolve(null);
+        } catch {
+          resolve(null);
+        }
+      });
+    }
+
+    function dbSaveVideo(record) {
+      if (!state.db) return;
+      try {
+        const tx = state.db.transaction(STORE_NAME, 'readwrite');
+        tx.objectStore(STORE_NAME).put(record);
+      } catch {
+        // Fail silently if browser restricts IndexedDB quota
+      }
+    }
+
+    function dbDeleteVideo(id) {
+      if (!state.db) return;
+      try {
+        const tx = state.db.transaction(STORE_NAME, 'readwrite');
+        tx.objectStore(STORE_NAME).delete(id);
+      } catch {}
+    }
+
+    function dbClearVideos() {
+      if (!state.db) return;
+      try {
+        const tx = state.db.transaction(STORE_NAME, 'readwrite');
+        tx.objectStore(STORE_NAME).clear();
+      } catch {}
+    }
+
+    function dbGetAllVideos() {
+      return new Promise((resolve) => {
+        if (!state.db) return resolve([]);
+        try {
+          const tx = state.db.transaction(STORE_NAME, 'readonly');
+          const req = tx.objectStore(STORE_NAME).getAll();
+          req.onsuccess = () => resolve(req.result || []);
+          req.onerror = () => resolve([]);
+        } catch {
+          resolve([]);
+        }
+      });
+    }
+
+    state.settings = { ...DEFAULT_SETTINGS, ...loadStorage(STORAGE_KEY_SETTINGS, {}) };
+    state.comments = loadStorage(STORAGE_KEY_COMMENTS, {});
+    state.savedNames = loadStorage(STORAGE_KEY_SAVED, []);
+    state.positions = loadStorage(STORAGE_KEY_POSITIONS, {});
+    state.lastVolume = state.settings.defaultVolume;
+
+    // Element references
+    const fileInput = document.getElementById('fileInput');
+    const headerUploadBtn = document.getElementById('headerUploadBtn');
+    const emptyUploadBtn = document.getElementById('emptyUploadBtn');
+    const dropTarget = document.getElementById('dropTarget');
+    const playerContainer = document.getElementById('playerContainer');
+    const emptyState = document.getElementById('emptyState');
+    const videoWrapper = document.getElementById('videoWrapper');
+    const dragOverlay = document.getElementById('dragOverlay');
+    const videoEl = document.getElementById('videoEl');
+    const centerPlayBtn = document.getElementById('centerPlayBtn');
+    const controlsBar = document.getElementById('controlsBar');
+
+    const playPauseBtn = document.getElementById('playPauseBtn');
+    const skipBackBtn = document.getElementById('skipBackBtn');
+    const skipFwdBtn = document.getElementById('skipFwdBtn');
+    const seekSlider = document.getElementById('seekSlider');
+    const currentTimeEl = document.getElementById('currentTime');
+    const durationTimeEl = document.getElementById('durationTime');
+    const muteBtn = document.getElementById('muteBtn');
+    const volumeSlider = document.getElementById('volumeSlider');
+    const volumeLabel = document.getElementById('volumeLabel');
+    const speedSelect = document.getElementById('speedSelect');
+    const loopBtn = document.getElementById('loopBtn');
+    const fullscreenBtn = document.getElementById('fullscreenBtn');
+
+    const nowPlayingCard = document.getElementById('nowPlayingCard');
+    const nowPlayingTitle = document.getElementById('nowPlayingTitle');
+    const nowPlayingExt = document.getElementById('nowPlayingExt');
+    const nowPlayingMeta = document.getElementById('nowPlayingMeta');
+    const saveVideoBtn = document.getElementById('saveVideoBtn');
+    const saveVideoLabel = document.getElementById('saveVideoLabel');
+    const downloadVideoBtn = document.getElementById('downloadVideoBtn');
+    const prevTrackBtn = document.getElementById('prevTrackBtn');
+    const nextTrackBtn = document.getElementById('nextTrackBtn');
+
+    const commentScopeLabel = document.getElementById('commentScopeLabel');
+    const commentCount = document.getElementById('commentCount');
+    const commentsList = document.getElementById('commentsList');
+    const commentsEmpty = document.getElementById('commentsEmpty');
+    const commentForm = document.getElementById('commentForm');
+    const commentAuthorInput = document.getElementById('commentAuthorInput');
+    const commentTextInput = document.getElementById('commentTextInput');
+
+    const playlistContainer = document.getElementById('playlistContainer');
+    const playlistEmpty = document.getElementById('playlistEmpty');
+    const libraryCount = document.getElementById('libraryCount');
+    const allCount = document.getElementById('allCount');
+    const savedCount = document.getElementById('savedCount');
+    const searchLibraryInput = document.getElementById('searchLibraryInput');
+    const tabAllBtn = document.getElementById('tabAllBtn');
+    const tabSavedBtn = document.getElementById('tabSavedBtn');
+    const clearAllBtn = document.getElementById('clearAllBtn');
+    const clearModal = document.getElementById('clearModal');
+    const cancelClearBtn = document.getElementById('cancelClearBtn');
+    const confirmClearBtn = document.getElementById('confirmClearBtn');
+
+    const quickThemeBtn = document.getElementById('quickThemeBtn');
+    const openSettingsBtn = document.getElementById('openSettingsBtn');
+    const settingsModal = document.getElementById('settingsModal');
+    const closeSettingsBtn = document.getElementById('closeSettingsBtn');
+    const doneSettingsBtn = document.getElementById('doneSettingsBtn');
+    const bgColorPicker = document.getElementById('bgColorPicker');
+    const resetBgColorBtn = document.getElementById('resetBgColorBtn');
+    const settingAutoplay = document.getElementById('settingAutoplay');
+    const settingResume = document.getElementById('settingResume');
+    const settingTimestamp = document.getElementById('settingTimestamp');
+    const settingDefaultSpeed = document.getElementById('settingDefaultSpeed');
+    const settingDefaultVolume = document.getElementById('settingDefaultVolume');
+    const settingDefaultVolumeVal = document.getElementById('settingDefaultVolumeVal');
+    const resetAllSettingsBtn = document.getElementById('resetAllSettingsBtn');
+
+    const toast = document.getElementById('toast');
+    const toastText = document.getElementById('toastText');
+    let toastTimer = null;
+
+    function showToast(message) {
+      toastText.textContent = message;
+      toast.classList.remove('opacity-0', 'translate-y-2');
+      toast.classList.add('opacity-100', 'translate-y-0');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        toast.classList.remove('opacity-100', 'translate-y-0');
+        toast.classList.add('opacity-0', 'translate-y-2');
+      }, 2400);
+    }
+
+    function formatTime(sec) {
+      if (!Number.isFinite(sec) || sec < 0) return '0:00';
+      const total = Math.floor(sec);
+      const h = Math.floor(total / 3600);
+      const m = Math.floor((total % 3600) / 60);
+      const s = total % 60;
+      if (h > 0) return `${h}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+      return `${m}:${String(s).padStart(2, '0')}`;
+    }
+
+    function formatBytes(bytes) {
+      if (bytes < 1024) return `${bytes} B`;
+      if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+      if (bytes < 1024 * 1024 * 1024) return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+      return `${(bytes / (1024 * 1024 * 1024)).toFixed(2)} GB`;
+    }
+
+    function escapeHtml(str) {
+      return String(str).replace(/[&<>"']/g, (ch) => ({
+        '&': '&amp;',
+        '<': '&lt;',
+        '>': '&gt;',
+        '"': '&quot;',
+        "'": '&#39;',
+      }[ch]));
+    }
+
+    function applySettings() {
+      const s = state.settings;
+      document.body.setAttribute('data-theme', s.theme);
+
+      if (s.customBg) {
+        document.body.style.backgroundColor = s.customBg;
+        bgColorPicker.value = s.customBg;
+      } else {
+        document.body.style.backgroundColor = '';
+        bgColorPicker.value = s.theme === 'light' ? '#f4f6fb' : s.theme === 'sun' ? '#fff8e7' : '#0b0d12';
+      }
+
+      const iconName = s.theme === 'sun' ? 'sun' : s.theme === 'light' ? 'cloud-sun' : 'moon';
+      quickThemeBtn.innerHTML = `<i data-lucide="${iconName}" class="w-4 h-4"></i>`;
+
+      document.querySelectorAll('.theme-choice-btn').forEach((btn) => {
+        const isActive = btn.getAttribute('data-theme-choice') === s.theme;
+        btn.classList.toggle('badge-accent', isActive);
+        btn.classList.toggle('app-surface-2', !isActive);
+      });
+
+      settingAutoplay.checked = s.autoplayNext;
+      settingResume.checked = s.resumePlayback;
+      settingTimestamp.checked = s.attachTimestamp;
+      settingDefaultSpeed.value = s.defaultSpeed;
+      settingDefaultVolume.value = s.defaultVolume;
+      settingDefaultVolumeVal.textContent = `${Math.round(s.defaultVolume * 100)}%`;
+
+      saveStorage(STORAGE_KEY_SETTINGS, s);
+      lucide.createIcons();
+    }
+
+    function cycleTheme() {
+      const order = ['dark', 'light', 'sun'];
+      const next = order[(order.indexOf(state.settings.theme) + 1) % order.length];
+      state.settings.theme = next;
+      state.settings.customBg = '';
+      applySettings();
+      const labels = { dark: 'Dark Mode', light: 'Light Mode', sun: 'Sun Mode' };
+      showToast(`Switched to ${labels[next]}`);
+    }
+
+    function triggerFilePicker() {
+      fileInput.value = '';
+      fileInput.click();
+    }
+
+    function addFiles(fileList) {
+      const files = Array.from(fileList || []);
+      if (!files.length) return;
+
+      const added = [];
+      let skipped = 0;
+
+      for (const file of files) {
+        const isVideo = file.type.startsWith('video/') || /\.(mp4|webm|mov|ogg|mkv|m4v|avi)$/i.test(file.name);
+        if (!isVideo) {
+          skipped++;
+          continue;
+        }
+        const id = 'vid_' + Math.random().toString(36).slice(2, 10) + '_' + Date.now();
+        const url = URL.createObjectURL(file);
+        const extMatch = file.name.match(/\.([a-z0-9]+)$/i);
+        const ext = extMatch ? extMatch[1].toUpperCase() : 'VIDEO';
+        const item = {
+          id,
+          name: file.name,
+          size: file.size,
+          type: file.type || 'video/mp4',
+          ext,
+          url,
+          duration: null,
+          saved: state.savedNames.includes(file.name),
+          blob: file,
+        };
+        state.videos.push(item);
+        added.push(item);
+
+        // Persist video blob in IndexedDB
+        dbSaveVideo({
+          id: item.id,
+          name: item.name,
+          size: item.size,
+          type: item.type,
+          ext: item.ext,
+          blob: file,
+        });
+      }
+
+      if (added.length > 0) {
+        if (!state.activeId) loadVideo(added[0].id, false);
+        renderLibrary();
+        showToast(`Saved ${added.length} video${added.length > 1 ? 's' : ''} to your browser`);
+      } else if (skipped > 0) {
+        showToast('Please select a valid video file (MP4, WebM, MOV, OGG).');
+      }
+    }
+
+    function loadVideo(id, autoplay = true) {
+      const item = state.videos.find((v) => v.id === id);
+      if (!item) return;
+
+      state.activeId = id;
+      emptyState.classList.add('hidden');
+      videoWrapper.classList.remove('hidden');
+      controlsBar.classList.remove('hidden');
+      nowPlayingCard.classList.remove('hidden');
+
+      videoEl.src = item.url;
+      videoEl.muted = false;
+      videoEl.volume = parseFloat(volumeSlider.value);
+      videoEl.playbackRate = parseFloat(speedSelect.value);
+      videoEl.loop = state.loop;
+      videoEl.load();
+
+      seekSlider.value = 0;
+      currentTimeEl.textContent = '0:00';
+      durationTimeEl.textContent = item.duration ? formatTime(item.duration) : '0:00';
+
+      nowPlayingTitle.textContent = item.name;
+      nowPlayingExt.textContent = item.ext;
+      nowPlayingMeta.textContent = `${formatBytes(item.size)} · Ready to play with sound`;
+
+      updateSaveButtonUI();
+      updateTrackButtons();
+      renderLibrary();
+      renderComments();
+      updatePlayUI();
+
+      if (autoplay) {
+        videoEl.play().catch(() => updatePlayUI());
+      }
+    }
+
+    function toggleSaveVideo(id) {
+      const item = state.videos.find((v) => v.id === id);
+      if (!item) return;
+      item.saved = !item.saved;
+      if (item.saved) {
+        if (!state.savedNames.includes(item.name)) state.savedNames.push(item.name);
+        showToast('Video saved to Favorites');
+      } else {
+        state.savedNames = state.savedNames.filter((n) => n !== item.name);
+        showToast('Removed from Saved');
+      }
+      saveStorage(STORAGE_KEY_SAVED, state.savedNames);
+      updateSaveButtonUI();
+      renderLibrary();
+    }
+
+    function updateSaveButtonUI() {
+      const item = state.videos.find((v) => v.id === state.activeId);
+      if (!item) return;
+      saveVideoLabel.textContent = item.saved ? 'Saved' : 'Save';
+      saveVideoBtn.classList.toggle('badge-accent', item.saved);
+      saveVideoBtn.classList.toggle('app-surface-2', !item.saved);
+    }
+
+    function removeVideo(id) {
+      const idx = state.videos.findIndex((v) => v.id === id);
+      if (idx === -1) return;
+      const [removed] = state.videos.splice(idx, 1);
+      URL.revokeObjectURL(removed.url);
+      dbDeleteVideo(id);
+
+      if (state.activeId === id) {
+        videoEl.pause();
+        videoEl.removeAttribute('src');
+        videoEl.load();
+        state.activeId = null;
+
+        if (state.videos.length > 0) {
+          const next = state.videos[Math.min(idx, state.videos.length - 1)];
+          loadVideo(next.id, false);
+        } else {
+          emptyState.classList.remove('hidden');
+          videoWrapper.classList.add('hidden');
+          controlsBar.classList.add('hidden');
+          nowPlayingCard.classList.add('hidden');
+          renderComments();
+        }
+      }
+
+      renderLibrary();
+      showToast('Removed from library');
+    }
+
+    function clearAllVideos() {
+      videoEl.pause();
+      videoEl.removeAttribute('src');
+      videoEl.load();
+      for (const v of state.videos) {
+        URL.revokeObjectURL(v.url);
+      }
+      state.videos = [];
+      state.activeId = null;
+      dbClearVideos();
+      emptyState.classList.remove('hidden');
+      videoWrapper.classList.add('hidden');
+      controlsBar.classList.add('hidden');
+      nowPlayingCard.classList.add('hidden');
+      renderLibrary();
+      renderComments();
+      clearModal.classList.add('hidden');
+      showToast('Library cleared');
+    }
+
+    function updateTrackButtons() {
+      const idx = state.videos.findIndex((v) => v.id === state.activeId);
+      prevTrackBtn.disabled = idx <= 0;
+      nextTrackBtn.disabled = idx === -1 || idx >= state.videos.length - 1;
+    }
+
+    function renderLibrary() {
+      const total = state.videos.length;
+      const savedTotal = state.videos.filter((v) => v.saved).length;
+      libraryCount.textContent = String(total);
+      allCount.textContent = String(total);
+      savedCount.textContent = String(savedTotal);
+      clearAllBtn.classList.toggle('hidden', total === 0);
+
+      tabAllBtn.classList.toggle('badge-accent', state.filterTab === 'all');
+      tabAllBtn.classList.toggle('app-surface-2', state.filterTab !== 'all');
+      tabAllBtn.classList.toggle('app-muted', state.filterTab !== 'all');
+
+      tabSavedBtn.classList.toggle('badge-accent', state.filterTab === 'saved');
+      tabSavedBtn.classList.toggle('app-surface-2', state.filterTab !== 'saved');
+      tabSavedBtn.classList.toggle('app-muted', state.filterTab !== 'saved');
+
+      const q = state.searchQuery.trim().toLowerCase();
+      const visible = state.videos.filter((v) => {
+        if (state.filterTab === 'saved' && !v.saved) return false;
+        if (q && !v.name.toLowerCase().includes(q)) return false;
+        return true;
+      });
+
+      if (visible.length === 0) {
+        playlistContainer.innerHTML = '';
+        playlistContainer.appendChild(playlistEmpty);
+        playlistEmpty.classList.remove('hidden');
+        playlistEmpty.querySelector('p').textContent = q
+          ? 'No videos match your search'
+          : state.filterTab === 'saved'
+            ? 'No saved videos yet'
+            : 'No videos uploaded yet';
+        updateTrackButtons();
+        return;
+      }
+
+      playlistEmpty.classList.add('hidden');
+      playlistContainer.innerHTML = visible.map((v) => {
+        const isActive = v.id === state.activeId;
+        return `
+          <div data-id="${v.id}" class="playlist-item group flex items-center gap-2.5 p-2.5 rounded-xl border transition cursor-pointer ${
+            isActive ? 'badge-accent' : 'app-surface-2 hover:opacity-90'
+          }">
+            <div class="w-9 h-9 rounded-lg flex items-center justify-center shrink-0 ${
+              isActive ? 'btn-accent' : 'app-surface app-muted'
+            }">
+              <i data-lucide="${isActive ? 'volume-2' : 'play'}" class="w-4 h-4"></i>
+            </div>
+            <div class="min-w-0 flex-1">
+              <p class="text-xs font-medium truncate">${escapeHtml(v.name)}</p>
+              <p class="text-[11px] app-muted mt-0.5">${v.ext} · ${formatBytes(v.size)}${v.duration ? ' · ' + formatTime(v.duration) : ''}</p>
+            </div>
+            <button type="button" data-save="${v.id}" title="${v.saved ? 'Unsave' : 'Save video'}" class="w-7 h-7 rounded-lg hover:opacity-80 flex items-center justify-center transition shrink-0 ${v.saved ? '' : 'app-subtle'}" style="${v.saved ? 'color: var(--accent);' : ''}">
+              <i data-lucide="${v.saved ? 'bookmark-check' : 'bookmark'}" class="w-3.5 h-3.5"></i>
+            </button>
+            <button type="button" data-remove="${v.id}" title="Remove video" class="w-7 h-7 rounded-lg hover:bg-rose-500/20 app-subtle hover:text-rose-500 flex items-center justify-center transition shrink-0">
+              <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+            </button>
+          </div>
+        `;
+      }).join('');
+
+      lucide.createIcons();
+      updateTrackButtons();
+    }
+
+    function getActiveCommentKey() {
+      const item = state.videos.find((v) => v.id === state.activeId);
+      return item ? item.name : '__general__';
+    }
+
+    function renderComments() {
+      const key = getActiveCommentKey();
+      const list = state.comments[key] || [];
+      commentScopeLabel.textContent = key === '__general__' ? 'General chat' : key;
+      commentCount.textContent = String(list.length);
+
+      if (list.length === 0) {
+        commentsList.innerHTML = '';
+        commentsList.appendChild(commentsEmpty);
+        commentsEmpty.classList.remove('hidden');
+        return;
+      }
+
+      commentsEmpty.classList.add('hidden');
+      commentsList.innerHTML = list.map((c) => `
+        <div class="app-surface-2 rounded-xl px-3.5 py-2.5 flex items-start gap-2.5 group">
+          <div class="w-7 h-7 rounded-full badge-accent flex items-center justify-center text-[11px] font-bold shrink-0 mt-0.5">
+            ${escapeHtml((c.author || 'U').charAt(0).toUpperCase())}
+          </div>
+          <div class="min-w-0 flex-1">
+            <div class="flex items-center gap-2 flex-wrap">
+              <span class="text-xs font-semibold">${escapeHtml(c.author || 'Guest')}</span>
+              ${c.timestamp !== null && c.timestamp !== undefined
+                ? `<button type="button" data-seek="${c.timestamp}" class="text-[11px] font-mono px-1.5 py-0.5 rounded badge-accent hover:opacity-80 transition">${formatTime(c.timestamp)}</button>`
+                : ''}
+              <span class="text-[10px] app-subtle ml-auto">${escapeHtml(c.createdAt || '')}</span>
+            </div>
+            <p class="text-sm mt-1 break-words">${escapeHtml(c.text)}</p>
+          </div>
+          <button type="button" data-del-comment="${c.id}" title="Delete comment" class="opacity-0 group-hover:opacity-100 w-6 h-6 rounded-md hover:bg-rose-500/20 app-subtle hover:text-rose-500 flex items-center justify-center transition shrink-0">
+            <i data-lucide="x" class="w-3.5 h-3.5"></i>
+          </button>
+        </div>
+      `).join('');
+
+      lucide.createIcons();
+    }
+
+    function updatePlayUI() {
+      const playing = !videoEl.paused && !videoEl.ended;
+      playPauseBtn.innerHTML = `<i data-lucide="${playing ? 'pause' : 'play'}" class="w-4 h-4"></i>`;
+      centerPlayBtn.classList.toggle('opacity-0', playing);
+      centerPlayBtn.classList.toggle('pointer-events-none', playing);
+      lucide.createIcons();
+    }
+
+    function updateVolumeUI() {
+      const muted = videoEl.muted || videoEl.volume === 0;
+      const iconName = muted ? 'volume-x' : videoEl.volume < 0.5 ? 'volume-1' : 'volume-2';
+      muteBtn.innerHTML = `<i data-lucide="${iconName}" class="w-4 h-4"></i>`;
+      const pct = muted ? 0 : Math.round(videoEl.volume * 100);
+      volumeLabel.textContent = `${pct}%`;
+      volumeSlider.value = muted ? 0 : videoEl.volume;
+      lucide.createIcons();
+    }
+
+    function togglePlay() {
+      if (!state.activeId) return;
+      if (videoEl.paused || videoEl.ended) {
+        videoEl.play().catch(() => showToast('Click Play again to start playback.'));
+      } else {
+        videoEl.pause();
+      }
+    }
+
+    function toggleMute() {
+      if (videoEl.muted || videoEl.volume === 0) {
+        videoEl.muted = false;
+        videoEl.volume = state.lastVolume > 0 ? state.lastVolume : 1;
+      } else {
+        state.lastVolume = videoEl.volume;
+        videoEl.muted = true;
+      }
+      updateVolumeUI();
+    }
+
+    function toggleFullscreen() {
+      if (!document.fullscreenElement) {
+        (videoWrapper.requestFullscreen || playerContainer.requestFullscreen)?.call(videoWrapper);
+      } else {
+        document.exitFullscreen?.();
+      }
+    }
+
+    // Event Listeners
+    headerUploadBtn.addEventListener('click', triggerFilePicker);
+    emptyUploadBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      triggerFilePicker();
+    });
+    dropTarget.addEventListener('click', triggerFilePicker);
+    fileInput.addEventListener('change', (e) => addFiles(e.target.files));
+
+    quickThemeBtn.addEventListener('click', cycleTheme);
+
+    openSettingsBtn.addEventListener('click', () => settingsModal.classList.remove('hidden'));
+    closeSettingsBtn.addEventListener('click', () => settingsModal.classList.add('hidden'));
+    doneSettingsBtn.addEventListener('click', () => settingsModal.classList.add('hidden'));
+    settingsModal.addEventListener('click', (e) => {
+      if (e.target === settingsModal) settingsModal.classList.add('hidden');
+    });
+
+    document.querySelectorAll('.theme-choice-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        state.settings.theme = btn.getAttribute('data-theme-choice');
+        state.settings.customBg = '';
+        applySettings();
+      });
+    });
+
+    bgColorPicker.addEventListener('input', () => {
+      state.settings.customBg = bgColorPicker.value;
+      applySettings();
+    });
+
+    document.querySelectorAll('[data-bg-preset]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        state.settings.customBg = btn.getAttribute('data-bg-preset');
+        applySettings();
+      });
+    });
+
+    resetBgColorBtn.addEventListener('click', () => {
+      state.settings.customBg = '';
+      applySettings();
+    });
+
+    settingAutoplay.addEventListener('change', () => {
+      state.settings.autoplayNext = settingAutoplay.checked;
+      applySettings();
+    });
+
+    settingResume.addEventListener('change', () => {
+      state.settings.resumePlayback = settingResume.checked;
+      applySettings();
+    });
+
+    settingTimestamp.addEventListener('change', () => {
+      state.settings.attachTimestamp = settingTimestamp.checked;
+      applySettings();
+    });
+
+    settingDefaultSpeed.addEventListener('change', () => {
+      state.settings.defaultSpeed = settingDefaultSpeed.value;
+      speedSelect.value = settingDefaultSpeed.value;
+      videoEl.playbackRate = parseFloat(settingDefaultSpeed.value);
+      applySettings();
+    });
+
+    settingDefaultVolume.addEventListener('input', () => {
+      const val = parseFloat(settingDefaultVolume.value);
+      state.settings.defaultVolume = val;
+      videoEl.volume = val;
+      videoEl.muted = val === 0;
+      state.lastVolume = val > 0 ? val : 1;
+      updateVolumeUI();
+      applySettings();
+    });
+
+    resetAllSettingsBtn.addEventListener('click', () => {
+      state.settings = { ...DEFAULT_SETTINGS };
+      speedSelect.value = DEFAULT_SETTINGS.defaultSpeed;
+      videoEl.playbackRate = 1;
+      videoEl.volume = 1;
+      videoEl.muted = false;
+      updateVolumeUI();
+      applySettings();
+      showToast('Settings reset to defaults');
+    });
+
+    saveVideoBtn.addEventListener('click', () => {
+      if (state.activeId) toggleSaveVideo(state.activeId);
+    });
+
+    downloadVideoBtn.addEventListener('click', () => {
+      const item = state.videos.find((v) => v.id === state.activeId);
+      if (!item) return;
+      const a = document.createElement('a');
+      a.href = item.url;
+      a.download = item.name;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      showToast('Downloading video...');
+    });
+
+    searchLibraryInput.addEventListener('input', () => {
+      state.searchQuery = searchLibraryInput.value;
+      renderLibrary();
+    });
+
+    tabAllBtn.addEventListener('click', () => {
+      state.filterTab = 'all';
+      renderLibrary();
+    });
+    tabSavedBtn.addEventListener('click', () => {
+      state.filterTab = 'saved';
+      renderLibrary();
+    });
+
+    commentForm.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const text = commentTextInput.value.trim();
+      if (!text) return;
+      const author = commentAuthorInput.value.trim() || 'You';
+      const key = getActiveCommentKey();
+      const attachTs = state.settings.attachTimestamp && state.activeId && Number.isFinite(videoEl.currentTime);
+      const comment = {
+        id: 'cmt_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+        author,
+        text,
+        timestamp: attachTs ? videoEl.currentTime : null,
+        createdAt: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+      };
+      if (!state.comments[key]) state.comments[key] = [];
+      state.comments[key].push(comment);
+      saveStorage(STORAGE_KEY_COMMENTS, state.comments);
+      commentTextInput.value = '';
+      renderComments();
+      commentsList.scrollTop = commentsList.scrollHeight;
+    });
+
+    commentsList.addEventListener('click', (e) => {
+      const seekBtn = e.target.closest('[data-seek]');
+      if (seekBtn && state.activeId) {
+        videoEl.currentTime = parseFloat(seekBtn.getAttribute('data-seek'));
+        videoEl.play().catch(() => {});
+        return;
+      }
+      const delBtn = e.target.closest('[data-del-comment]');
+      if (delBtn) {
+        const cid = delBtn.getAttribute('data-del-comment');
+        const key = getActiveCommentKey();
+        state.comments[key] = (state.comments[key] || []).filter((c) => c.id !== cid);
+        saveStorage(STORAGE_KEY_COMMENTS, state.comments);
+        renderComments();
+      }
+    });
+
+    let dragCounter = 0;
+    playerContainer.addEventListener('dragenter', (e) => {
+      e.preventDefault();
+      dragCounter++;
+      if (!videoWrapper.classList.contains('hidden')) dragOverlay.classList.remove('hidden');
+    });
+    playerContainer.addEventListener('dragover', (e) => e.preventDefault());
+    playerContainer.addEventListener('dragleave', (e) => {
+      e.preventDefault();
+      dragCounter--;
+      if (dragCounter <= 0) {
+        dragCounter = 0;
+        dragOverlay.classList.add('hidden');
+      }
+    });
+    playerContainer.addEventListener('drop', (e) => {
+      e.preventDefault();
+      dragCounter = 0;
+      dragOverlay.classList.add('hidden');
+      addFiles(e.dataTransfer.files);
+    });
+
+    playlistContainer.addEventListener('click', (e) => {
+      const saveBtn = e.target.closest('[data-save]');
+      if (saveBtn) {
+        e.stopPropagation();
+        toggleSaveVideo(saveBtn.getAttribute('data-save'));
+        return;
+      }
+      const removeBtn = e.target.closest('[data-remove]');
+      if (removeBtn) {
+        e.stopPropagation();
+        removeVideo(removeBtn.getAttribute('data-remove'));
+        return;
+      }
+      const itemEl = e.target.closest('.playlist-item');
+      if (itemEl) loadVideo(itemEl.getAttribute('data-id'), true);
+    });
+
+    playPauseBtn.addEventListener('click', togglePlay);
+    centerPlayBtn.addEventListener('click', togglePlay);
+    videoEl.addEventListener('click', togglePlay);
+    videoEl.addEventListener('dblclick', toggleFullscreen);
+
+    skipBackBtn.addEventListener('click', () => {
+      videoEl.currentTime = Math.max(0, videoEl.currentTime - 10);
+    });
+    skipFwdBtn.addEventListener('click', () => {
+      if (Number.isFinite(videoEl.duration)) {
+        videoEl.currentTime = Math.min(videoEl.duration, videoEl.currentTime + 10);
+      }
+    });
+
+    seekSlider.addEventListener('input', () => {
+      if (Number.isFinite(videoEl.duration) && videoEl.duration > 0) {
+        videoEl.currentTime = (parseFloat(seekSlider.value) / 100) * videoEl.duration;
+      }
+    });
+
+    volumeSlider.addEventListener('input', () => {
+      const val = parseFloat(volumeSlider.value);
+      videoEl.volume = val;
+      videoEl.muted = val === 0;
+      if (val > 0) state.lastVolume = val;
+      updateVolumeUI();
+    });
+
+    muteBtn.addEventListener('click', toggleMute);
+
+    speedSelect.addEventListener('change', () => {
+      videoEl.playbackRate = parseFloat(speedSelect.value);
+      showToast(`Speed: ${speedSelect.value}x`);
+    });
+
+    loopBtn.addEventListener('click', () => {
+      state.loop = !state.loop;
+      videoEl.loop = state.loop;
+      loopBtn.classList.toggle('badge-accent', state.loop);
+      loopBtn.classList.toggle('app-surface-2', !state.loop);
+      showToast(state.loop ? 'Loop enabled' : 'Loop disabled');
+    });
+
+    fullscreenBtn.addEventListener('click', toggleFullscreen);
+
+    prevTrackBtn.addEventListener('click', () => {
+      const idx = state.videos.findIndex((v) => v.id === state.activeId);
+      if (idx > 0) loadVideo(state.videos[idx - 1].id, true);
+    });
+
+    nextTrackBtn.addEventListener('click', () => {
+      const idx = state.videos.findIndex((v) => v.id === state.activeId);
+      if (idx !== -1 && idx < state.videos.length - 1) loadVideo(state.videos[idx + 1].id, true);
+    });
+
+    videoEl.addEventListener('play', updatePlayUI);
+    videoEl.addEventListener('pause', updatePlayUI);
+    videoEl.addEventListener('ended', () => {
+      updatePlayUI();
+      if (!state.loop && state.settings.autoplayNext) {
+        const idx = state.videos.findIndex((v) => v.id === state.activeId);
+        if (idx !== -1 && idx < state.videos.length - 1) loadVideo(state.videos[idx + 1].id, true);
+      }
+    });
+
+    videoEl.addEventListener('loadedmetadata', () => {
+      const dur = videoEl.duration;
+      durationTimeEl.textContent = formatTime(dur);
+      const item = state.videos.find((v) => v.id === state.activeId);
+      if (item && Number.isFinite(dur)) {
+        item.duration = dur;
+        nowPlayingMeta.textContent = `${formatBytes(item.size)} · ${formatTime(dur)} · Sound enabled`;
+        // Resume from last saved position if enabled
+        const savedPos = state.positions[item.name];
+        if (state.settings.resumePlayback && savedPos && savedPos > 2 && savedPos < dur - 2) {
+          videoEl.currentTime = savedPos;
+          showToast(`Resumed at ${formatTime(savedPos)}`);
+        }
+        renderLibrary();
+      }
+    });
+
+    let lastPosSave = 0;
+    videoEl.addEventListener('timeupdate', () => {
+      currentTimeEl.textContent = formatTime(videoEl.currentTime);
+      if (Number.isFinite(videoEl.duration) && videoEl.duration > 0) {
+        seekSlider.value = (videoEl.currentTime / videoEl.duration) * 100;
+      }
+      // Save playback position every ~2 seconds
+      const now = Date.now();
+      if (state.activeId && now - lastPosSave > 2000) {
+        lastPosSave = now;
+        const item = state.videos.find((v) => v.id === state.activeId);
+        if (item) {
+          state.positions[item.name] = videoEl.currentTime;
+          saveStorage(STORAGE_KEY_POSITIONS, state.positions);
+        }
+      }
+    });
+
+    videoEl.addEventListener('error', () => {
+      showToast('Could not play this video format in your browser.');
+    });
+
+    clearAllBtn.addEventListener('click', () => clearModal.classList.remove('hidden'));
+    cancelClearBtn.addEventListener('click', () => clearModal.classList.add('hidden'));
+    confirmClearBtn.addEventListener('click', clearAllVideos);
+    clearModal.addEventListener('click', (e) => {
+      if (e.target === clearModal) clearModal.classList.add('hidden');
+    });
+
+    document.addEventListener('keydown', (e) => {
+      const tag = (e.target.tagName || '').toLowerCase();
+      if (tag === 'input' || tag === 'select' || tag === 'textarea') return;
+      if (!state.activeId) return;
+
+      if (e.code === 'Space') {
+        e.preventDefault();
+        togglePlay();
+      } else if (e.key === 'm' || e.key === 'M') {
+        toggleMute();
+      } else if (e.key === 'f' || e.key === 'F') {
+        toggleFullscreen();
+      } else if (e.key === 'ArrowLeft') {
+        e.preventDefault();
+        videoEl.currentTime = Math.max(0, videoEl.currentTime - 10);
+      } else if (e.key === 'ArrowRight') {
+        e.preventDefault();
+        if (Number.isFinite(videoEl.duration)) {
+          videoEl.currentTime = Math.min(videoEl.duration, videoEl.currentTime + 10);
+        }
+      } else if (e.key === 'ArrowUp') {
+        e.preventDefault();
+        videoEl.muted = false;
+        videoEl.volume = Math.min(1, videoEl.volume + 0.1);
+        state.lastVolume = videoEl.volume;
+        updateVolumeUI();
+      } else if (e.key === 'ArrowDown') {
+        e.preventDefault();
+        videoEl.volume = Math.max(0, videoEl.volume - 0.1);
+        if (videoEl.volume === 0) videoEl.muted = true;
+        updateVolumeUI();
+      }
+    });
+
+    // Boot & restore saved videos from IndexedDB
+    (async function init() {
+      speedSelect.value = state.settings.defaultSpeed;
+      volumeSlider.value = state.settings.defaultVolume;
+      applySettings();
+      updateVolumeUI();
+      renderComments();
+
+      state.db = await openVideoDB();
+      const stored = await dbGetAllVideos();
+      if (stored.length > 0) {
+        for (const rec of stored) {
+          if (!rec.blob) continue;
+          state.videos.push({
+            id: rec.id,
+            name: rec.name,
+            size: rec.size,
+            type: rec.type || 'video/mp4',
+            ext: rec.ext || 'VIDEO',
+            url: URL.createObjectURL(rec.blob),
+            duration: null,
+            saved: state.savedNames.includes(rec.name),
+            blob: rec.blob,
+          });
+        }
+        if (state.videos.length > 0) {
+          loadVideo(state.videos[0].id, false);
+          showToast(`Restored ${state.videos.length} saved video${state.videos.length > 1 ? 's' : ''}`);
+        }
+      }
+    })();
+  </script>
+</body>
+</html>
